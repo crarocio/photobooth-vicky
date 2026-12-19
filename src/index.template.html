@@ -314,6 +314,24 @@ video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1) scale(var(--z
 .tg input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#c3c7cc 60%,#8a8f95);box-shadow:0 2px 3px rgba(0,0,0,.5);transition:left .2s}
 .tg input:checked{background:linear-gradient(#8a0b17,#d81b33)}
 .tg input:checked::after{left:31px}
+#netPill{position:fixed;top:10px;right:10px;z-index:62;display:flex;align-items:center;gap:7px;padding:7px 13px;border:0;border-radius:99px;font:13px/1 "Special Elite",monospace;letter-spacing:.06em;color:#111;cursor:pointer;
+  background:linear-gradient(#f4f5f7,#aeb3b9);box-shadow:inset 0 1px 0 #fff,0 3px 8px rgba(0,0,0,.55)}
+#netPill[hidden]{display:none}
+@media (max-width:700px){#netPill{top:auto;bottom:14px;left:14px;right:auto;font-size:11px;padding:6px 10px}}
+#netPill i{width:9px;height:9px;border-radius:50%;background:#888}
+#netPill.on i{background:#2bd46a;box-shadow:0 0 7px #2bd46a}
+#netPill.wait i{background:#ffb02e;animation:blink 1s steps(2) infinite}
+#netPill.err i{background:#ff3a50;box-shadow:0 0 7px #ff3a50}
+@keyframes blink{50%{opacity:.25}}
+#miniQr{position:fixed;left:14px;bottom:14px;z-index:30;padding:8px 8px 5px;border:0;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;
+  background:linear-gradient(#f4f5f7,#c3c7cc);box-shadow:0 0 0 2px #0b0b0c,0 0 0 3px #6c7076,0 10px 24px rgba(0,0,0,.6);font:11px/1 "Special Elite",monospace;color:#111;letter-spacing:.08em}
+#miniQr[hidden]{display:none}
+#miniQr canvas{width:96px;height:96px;image-rendering:pixelated}
+#qr{width:min(260px,64vw);height:auto;aspect-ratio:1;background:#fff;border-radius:10px;padding:12px;image-rendering:pixelated}
+.lk{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;color:#d9dce0}
+.lk b{font:16px/1.3 "Special Elite",monospace;letter-spacing:.06em}
+.lk a{color:#c9cdd2;font-size:12px;word-break:break-all}
+.lk small{color:#9aa0a7;font-size:13px}
 .upl{display:flex;align-items:center;gap:12px;color:#d9dce0;cursor:pointer}
 
 .editor{position:fixed;inset:0;z-index:65;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:14px;
@@ -484,6 +502,16 @@ body.lite .rl{filter:none}
   </div>
 </div>
 
+<div class="modal" id="linkModal" hidden>
+  <div class="card">
+    <div class="lk"><b>ESCANEA CON EL MÓVIL<br>Y SACA FOTOS DESDE AHÍ</b><canvas id="qr"></canvas><a id="linkUrl" target="_blank" rel="noopener"></a><small id="linkSt"></small></div>
+    <div class="row"><button class="metal" id="baseOff" type="button" aria-label="Desconectar móviles"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <button class="metal red" id="linkClose" type="button" aria-label="Cerrar"><svg class="i" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></button></div>
+  </div>
+</div>
+<button id="netPill" type="button" hidden><i></i><b></b></button>
+<button id="miniQr" type="button" hidden aria-label="Conectar móvil"><canvas width="10" height="10"></canvas>MÓVIL</button>
+
 <div class="modal" id="settings" hidden>
   <div class="card">
     <span class="screw" style="--sr:20deg"></span><span class="screw" style="--sr:-40deg"></span><span class="screw" style="--sr:70deg"></span><span class="screw" style="--sr:5deg"></span>
@@ -497,6 +525,7 @@ body.lite .rl{filter:none}
       <label class="tg">Modo ligero (más fluido)<input type="checkbox" id="sLite"></label>
       <div class="row" style="justify-content:space-between">
         <label class="upl"><span class="metal" style="--s:44px"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 8"/></svg></span>Subir fotos<input class="file" type="file" accept="image/*" multiple hidden></label>
+        <button class="metal" id="linkBtn" type="button" aria-label="Conectar móviles" style="--s:44px"><svg class="i" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg></button>
         <button class="metal" id="saveAll" type="button" aria-label="Descargar todas" style="--s:44px"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></button>
       </div>
     </div>
@@ -504,6 +533,7 @@ body.lite .rl{filter:none}
   </div>
 </div>
 
+<script>/*QRLIB*/</script>
 <script>
 {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -1063,10 +1093,10 @@ function edFinish(save){
 }
 
 /* ================= finish + gallery ================= */
-async function finish(blob,style,fromRect){
+async function finish(blob,style,fromRect,remote){
   total++; try{ localStorage.setItem('vicky-total',total); }catch(e){}
   const rec={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),n:total,ts:Date.now(),blob,style};
-  await dbPut(rec); rec.url=URL.createObjectURL(blob); photos.unshift(rec);
+  await dbPut(rec); rec.url=URL.createObjectURL(blob); photos.unshift(rec); if(BASE&&!remote) sendOut(rec.id);
   booth.after(makeSlide(rec)); renderWall(); setCount(total,true);
   let r=fromRect;
   if(!r){ const rv=$('#review'), img=$('#rvImg'); img.src=rec.url; await img.decode().catch(()=>{}); rv.classList.add('show'); confetti(); jingle(); await sleep(1700); r=img.getBoundingClientRect(); rv.classList.remove('show'); }
@@ -1215,7 +1245,7 @@ $$('.file').forEach(inp=>inp.onchange=async e=>{
 addEventListener('keydown',e=>{
   if(showOn){ stopShow(); e.preventDefault(); return; }
   if(!$('#editor').hidden){ edPoke(); if(e.key==='Enter'){ e.preventDefault(); edFinish(true); } else if(e.key==='Escape') edFinish(false); else if((e.key==='Delete'||e.key==='Backspace')&&$('.stk.sel')) $('.stk.sel').remove(); return; }
-  if(!$('#modal').hidden||!$('#settings').hidden){ if(e.key==='Escape'){ closeModal(); $('#settings').hidden=true; } return; }
+  if(!$('#modal').hidden||!$('#settings').hidden||!$('#linkModal').hidden){ if(e.key==='Escape'){ closeModal(); $('#settings').hidden=true; $('#linkModal').hidden=true; } return; }
   if(e.target.closest&&e.target.closest('input')) return;
   if(e.key===' '||e.key==='Enter'){ if(e.target.closest&&e.target.closest('button,a,label')) return; e.preventDefault(); atCamera()?shoot():toTop(); }
   else if(e.key==='ArrowDown'||e.key==='PageDown'){ e.preventDefault(); step(1); }
@@ -1223,9 +1253,110 @@ addEventListener('keydown',e=>{
   else if(atCamera()&&(e.key==='ArrowLeft'||e.key==='ArrowRight')) cycle('filter',e.key==='ArrowLeft'?-1:1);
 });
 ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,()=>{ last=Date.now(); },{passive:true}));
-setInterval(()=>{ if(busy||busyEd||showOn||!$('#modal').hidden||!$('#settings').hidden) return; const idle=Date.now()-last;
+setInterval(()=>{ if(busy||busyEd||showOn||!$('#modal').hidden||!$('#settings').hidden||!$('#linkModal').hidden) return; const idle=Date.now()-last;
   if(!atCamera()&&idle>45000){ toTop(); last=Date.now(); } else if(atCamera()&&idle>60000&&photos.length) startShow(); },4000);
 let rT; addEventListener('resize',()=>{ clearTimeout(rT); rT=setTimeout(()=>{ sizeBg(); renderBulbs(); },200); });
+
+
+/* ================= móviles -> computadora (PeerJS) ================= */
+const QS=new URLSearchParams(location.search), BASE=QS.get('base');
+const PEER_SRC=['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
+const LS={get:(k,d)=>{ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },set:(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }};
+function peerOpts(){ const h=QS.get('peerhost'); if(!h) return {debug:0}; const [host,port]=h.split(':'); return {debug:0,host,port:+port||443,path:'/',secure:!/^(localhost|127\.)/.test(host)}; }
+let peerLib=null, peer=null, retryT=0;
+const retry=(f,ms)=>{ clearTimeout(retryT); retryT=setTimeout(f,ms); };
+function loadPeer(){
+  if(window.Peer) return Promise.resolve();
+  if(!peerLib){ peerLib=(async()=>{ for(const src of PEER_SRC){ try{ await new Promise((res,rej)=>{ const e=document.createElement('script'); e.src=src; e.onload=res; e.onerror=()=>{ e.remove(); rej(); }; document.head.append(e); }); if(window.Peer) return; }catch(e){} } throw new Error('peerjs'); })(); peerLib.catch(()=>{ peerLib=null; }); }
+  return peerLib;
+}
+function killPeer(){ const p=peer; peer=null; try{ p&&p.destroy(); }catch(e){} }
+function pill(cls,txt){ const p=$('#netPill'); p.hidden=false; p.className=cls; p.querySelector('b').textContent=txt; const st=$('#linkSt'); if(st) st.textContent=txt; }
+function drawQr(cv,text,cell){ try{ const q=qrcode(0,'M'); q.addData(text); q.make(); const n=q.getModuleCount(); cv.width=cv.height=n*cell; const x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,cv.width,cv.height); x.fillStyle='#000';
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(q.isDark(r,c)) x.fillRect(c*cell,r*cell,cell,cell); }catch(e){ console.warn(e); } }
+
+/* --- computadora (base) --- */
+let conns=new Set(), inbox=Promise.resolve(), seen=new Set(LS.get('vicky-seen',[]));
+function baseId(){ let id=LS.get('vicky-base',''); if(!id){ id='cumplevicky-'+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6); LS.set('vicky-base',id); } return id; }
+function phoneUrl(){ const u=new URL(location.href); u.search=''; u.hash=''; u.searchParams.set('base',baseId()); const h=QS.get('peerhost'); if(h) u.searchParams.set('peerhost',h); return u.href; }
+function baseStatus(){ const n=conns.size; pill(peer&&peer.open?'on':'wait',peer&&peer.open?`BASE · ${n} ${n===1?'MÓVIL':'MÓVILES'}`:'BASE…'); }
+async function startBase(){
+  if(peer||!LS.get('vicky-basemode',false)) return;
+  pill('wait','BASE…');
+  try{ await loadPeer(); }catch(e){ pill('err','SIN INTERNET'); retry(startBase,5000); return; }
+  if(peer||!LS.get('vicky-basemode',false)) return;
+  const p=peer=new Peer(baseId(),peerOpts());
+  p.on('open',baseStatus);
+  p.on('connection',c=>{
+    c.on('open',()=>{ conns.add(c); baseStatus(); });
+    c.on('data',d=>onPhoto(c,d));
+    const gone=()=>{ conns.delete(c); baseStatus(); }; c.on('close',gone); c.on('error',gone);
+  });
+  p.on('disconnected',()=>{ if(peer!==p) return; pill('wait','RECONECTANDO'); setTimeout(()=>{ if(peer===p&&p.disconnected&&!p.destroyed) try{ p.reconnect(); }catch(e){} },2000); });
+  p.on('error',e=>{ if(peer!==p) return;
+    if(['network','server-error','socket-error','socket-closed','unavailable-id','browser-incompatible'].includes(e.type)){ pill('err',e.type==='unavailable-id'?'BASE ABIERTA EN OTRA PESTAÑA':'SIN CONEXIÓN'); killPeer(); conns.clear(); retry(startBase,e.type==='unavailable-id'?6000:4000); } });
+}
+function onPhoto(c,d){
+  if(d&&d.t==='ping'){ try{ c.send({t:'pong'}); }catch(e){} return; }
+  if(!d||d.t!=='photo'||!d.id||!d.b) return;
+  inbox=inbox.then(async()=>{
+    if(!seen.has(d.id)){ seen.add(d.id); LS.set('vicky-seen',[...seen].slice(-800));
+      try{ await finish(new Blob([d.b],{type:'image/jpeg'}),d.s||'gotica',null,true); }catch(e){ console.warn(e); } }
+    try{ c.send({t:'ack',id:d.id}); }catch(e){}
+  });
+}
+function openLink(){ drawQr($('#qr'),phoneUrl(),8); const a=$('#linkUrl'); a.href=a.textContent=phoneUrl(); baseStatus(); $('#settings').hidden=true; $('#linkModal').hidden=false; }
+function baseOn(){ LS.set('vicky-basemode',true); drawQr($('#miniQr canvas'),phoneUrl(),4); $('#miniQr').hidden=false; startBase(); }
+function baseOff(){ LS.set('vicky-basemode',false); clearTimeout(retryT); killPeer(); conns.clear(); $('#netPill').hidden=true; $('#miniQr').hidden=true; $('#linkModal').hidden=true; }
+
+/* --- móvil --- */
+let pconn=null, pong=0, outQ=LS.get('vicky-out',[]), sentAt={};
+function phoneStatus(){ const n=outQ.length; if(pconn&&pconn.open) pill('on',n?`ENVIANDO ${n}…`:'CONECTADO ✓'); else pill(n?'err':'wait',n?`${n} SIN ENVIAR · BUSCANDO`:'BUSCANDO COMPU'); }
+function sendOut(id){ if(!outQ.includes(id)) outQ.push(id); LS.set('vicky-out',outQ); phoneStatus(); flush(); }
+async function flush(){
+  if(!pconn||!pconn.open) return;
+  const c=pconn;
+  for(const id of [...outQ]){
+    const rec=photos.find(p=>p.id===id);
+    if(!rec){ outQ=outQ.filter(x=>x!==id); continue; }
+    if(Date.now()-(sentAt[id]||0)<20000) continue;
+    sentAt[id]=Date.now();
+    try{ c.send({t:'photo',id,s:rec.style,n:rec.n,b:await rec.blob.arrayBuffer()}); }catch(e){ sentAt[id]=0; }
+  }
+  LS.set('vicky-out',outQ); phoneStatus();
+}
+async function startPhone(){
+  phoneStatus();
+  try{ await loadPeer(); }catch(e){ pill('err','SIN INTERNET'); retry(startPhone,5000); return; }
+  const p=peer=new Peer(peerOpts());
+  p.on('open',connectBase);
+  p.on('disconnected',()=>{ if(peer===p&&!p.destroyed) setTimeout(()=>{ try{ p.disconnected&&!p.destroyed&&p.reconnect(); }catch(e){} },2000); });
+  p.on('error',e=>{ if(peer!==p) return;
+    if(e.type==='peer-unavailable'){ phoneStatus(); retry(connectBase,4000); }
+    else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){ killPeer(); pconn=null; phoneStatus(); retry(startPhone,4000); } });
+}
+function connectBase(){
+  if(!peer||peer.destroyed) return; if(peer.disconnected){ try{ peer.reconnect(); }catch(e){} retry(connectBase,3000); return; }
+  if(pconn&&pconn.open) return;
+  const c=peer.connect(BASE,{reliable:true,serialization:'binary'});
+  const t=setTimeout(()=>{ if(!c.open){ try{ c.close(); }catch(e){} retry(connectBase,1000); } },12000);
+  c.on('open',()=>{ clearTimeout(t); pconn=c; pong=Date.now(); sentAt={}; phoneStatus(); flush(); });
+  c.on('data',d=>{ pong=Date.now(); if(d&&d.t==='ack'){ outQ=outQ.filter(x=>x!==d.id); LS.set('vicky-out',outQ); phoneStatus(); } });
+  const gone=()=>{ clearTimeout(t); if(pconn===c) pconn=null; phoneStatus(); retry(connectBase,3000); }; c.on('close',gone); c.on('error',gone);
+}
+setInterval(()=>{ if(!BASE||!pconn) return; const c=pconn;
+  if(Date.now()-pong>11000){ pconn=null; try{ c.close(); }catch(e){} phoneStatus(); retry(connectBase,500); return; }
+  try{ c.send({t:'ping'}); }catch(e){} },4000);
+setInterval(()=>{ if(BASE) flush(); },8000);
+document.addEventListener('visibilitychange',()=>{ if(BASE&&!document.hidden&&!(pconn&&pconn.open)) connectBase(); });
+
+$('#linkBtn').onclick=()=>{ click(); baseOn(); openLink(); };
+$('#miniQr').onclick=openLink;
+$('#netPill').onclick=()=>{ if(!BASE) openLink(); else { pconn&&pconn.open?flush():connectBase(); } };
+$('#linkClose').onclick=()=>{ $('#linkModal').hidden=true; };
+$('#linkModal').onclick=e=>{ if(e.target.id==='linkModal') $('#linkModal').hidden=true; };
+$('#baseOff').onclick=()=>{ click(); baseOff(); };
+if(BASE) $('#linkBtn').hidden=true;
 
 /* ================= boot ================= */
 (async()=>{
@@ -1246,6 +1377,7 @@ let rT; addEventListener('resize',()=>{ clearTimeout(rT); rT=setTimeout(()=>{ si
   photos.forEach(p=>feed.append(makeSlide(p)));
   renderWall(); setCount(total);
   buildPreviews();
+  if(BASE) startPhone(); else if(LS.get('vicky-basemode',false)) baseOn();
 })();
 }
 </script>
