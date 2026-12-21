@@ -928,11 +928,14 @@ function setCount(n,anim){ const s=pad3(n), el=$('#counter'); if(el.children.len
 let stream=null;
 function showPh(msg){ $('#ph').hidden=false; $('#phMsg').textContent=msg; }
 const inFrame=()=>{ try{ return window.self!==window.top; }catch(e){ return true; } };
-async function startCam(){
+let camP=null, camOff=false;
+function stopCam(){ const st=stream; stream=null; try{ st&&st.getTracks().forEach(t=>t.stop()); }catch(e){} try{ video.srcObject=null; }catch(e){} }
+function startCam(){ if(stream) return Promise.resolve(); if(!camP) camP=startCam1().finally(()=>{ camP=null; }); return camP; }
+async function startCam1(){
   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){ showPh(inFrame()?'Aquí dentro el navegador bloquea la cámara. Abre la web directamente en Chrome o Safari.':'Abre la web con un enlace https:// o como archivo en Chrome para usar la cámara.'); return; }
   showPh('···'); let err;
   for(const c of [{video:{facingMode:'user',width:{ideal:1920},height:{ideal:1440}},audio:false},{video:true,audio:false}]){
-    try{ stream=await navigator.mediaDevices.getUserMedia(c); break; }catch(e){ err=e; stream=null; if(e.name==='NotAllowedError'||e.name==='SecurityError') break; } }
+    try{ const st=await navigator.mediaDevices.getUserMedia(c); if(document.hidden||camOff){ st.getTracks().forEach(t=>t.stop()); return; } stream=st; break; }catch(e){ err=e; stream=null; if(e.name==='NotAllowedError'||e.name==='SecurityError') break; } }
   if(stream){ video.srcObject=stream; await video.play().catch(()=>{}); $('#ph').hidden=true; if($('.frm')) liveThumbs(); try{ await navigator.wakeLock?.request('screen'); }catch(e){} return; }
   const n=err?.name;
   showPh(inFrame()&&(n==='NotAllowedError'||n==='SecurityError')?'Aquí dentro el navegador bloquea la cámara. Abre la web directamente en Chrome o Safari.':n==='NotAllowedError'?'Cámara bloqueada: permítela en el icono junto a la dirección y pulsa el botón.':n==='NotReadableError'?'Otra app está usando la cámara. Ciérrala y pulsa el botón.':n==='NotFoundError'?'No hay ninguna cámara conectada.':'No pude encender la cámara ('+(n||'error')+').');
@@ -1207,7 +1210,10 @@ $('#upBtn').onclick=toTop;
 feed.addEventListener('scroll',()=>{ $('#upBtn').classList.toggle('show',!atCamera()); $('#slider').classList.toggle('play',!atCamera()); },{passive:true});
 ['#bigshot','#okBtn','#shutter'].forEach(s=>$(s).onclick=shoot);
 $('#camBtn').onclick=()=>{ audio(); startCam(); };
-$('#pwr').onclick=()=>{ click(); if(!stream) startCam(); };
+$('#pwr').onclick=()=>{ click(); if(stream){ camOff=true; stopCam(); showPh('Cámara apagada. Pulsa el botón para encenderla.'); } else { camOff=false; startCam(); } };
+$('#camBtn').addEventListener('click',()=>{ camOff=false; });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(stream){ stopCam(); showPh('···'); } } else if(!camOff) startCam(); });
+addEventListener('pagehide',stopCam);
 $('#menuBtn').onclick=()=>cycle('mode',1); $('#timerBtn').onclick=()=>cycle('timer',1);
 $('#flashBtn').onclick=()=>{ setOpt('flash',!opt.flash); click(); if(opt.flash) flashWhine(); };
 $('#partyBtn').onclick=()=>{ setOpt('party',!opt.party); click(); };
